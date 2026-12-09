@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  * check it relative to its value before each step rather than against fixed
  * numbers.
  */
-class RobotTest {
+class git RobotTest {
 
   @Test
   void creatingARobotIncreasesTheCount() {
