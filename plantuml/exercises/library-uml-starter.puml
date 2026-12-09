@@ -3,22 +3,11 @@ skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
 
-' Your task (Chapter 8, Question 1): draw the UML class diagram for the library
-' specification — items, books, DVDs, reference-only items, members, librarians,
-' and holds.
-'
-' Define each type as a box, then connect them with the right arrows. One box
-' (Item) is filled in as an example — decide on the rest yourself. There is more
-' than one defensible answer.
-'
-' PlantUML cheat-sheet:
-'   interface Name { + method() : Type }
-'   abstract class Name { # field : Type }
-'   class Name { - field : Type }
-'   Parent    <|-- Child    ' generalization: Child extends Parent
-'   Interface <|.. Class    ' realization:    Class implements Interface
-' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
-'  is the convention used in these notes.)
+' Candidate classes: Library, Catalogue, Item, Member, Librarian, Loan, Hold.
+' Title, catalogue number, member number, loan period and late fee are attributes.
+' Book and DVD are categories of LoanableItem; only their loan periods differ.
+' Reference-only items have a distinct type because they cannot be loaned.
+' Member and Librarian have distinct responsibilities and no specified shared state.
 
 abstract class Item {
   - title : String
@@ -27,19 +16,83 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriodDays() : int
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class LoanableItem {
+  - kind : ItemKind
+  + getLoanPeriodDays() : int
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+enum ItemKind {
+  BOOK
+  DVD
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class ReferenceItem
+class Library {
+  + logIn(memberNumber : String) : Member
+  + borrow(member : Member, item : LoanableItem) : Loan
+  + placeHold(member : Member, catalogueNumber : String) : Hold
+  + findActiveLoan(item : LoanableItem) : Loan
+}
 
-' TODO: add the arrows between all of your types.
+class Catalogue {
+  + find(catalogueNumber : String) : Item
+  + add(item : Item) : void
+}
 
+class Member {
+  - memberNumber : String
+  - lateFee : BigDecimal
+  + clearLateFee() : void
+}
+
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Loan {
+  - dueDate : LocalDate
+  - returnedOn : LocalDate [0..1]
+  + isActive() : boolean
+}
+
+class Hold {
+  - placedAt : Instant
+}
+
+Item <|-- LoanableItem
+Item <|-- ReferenceItem
+Borrowable <|.. LoanableItem
+LoanableItem --> ItemKind
+Library "1" --> "1" Catalogue
+Catalogue "1" --> "0..*" Item
+Library "1" --> "0..*" Member
+Library "1" --> "0..*" Loan
+Library "1" --> "0..*" Hold
+Loan "0..*" --> "1" Member : borrower
+Loan "0..*" --> "1" LoanableItem
+Hold "0..*" --> "1" Member : requester
+Hold "0..*" --> "1" LoanableItem
+Librarian ..> Catalogue
+Librarian ..> Member
+
+note right of LoanableItem
+  Books: 21 days
+  DVDs: 7 days
+end note
+
+' Hold walkthrough:
+' 1. The signed-in member requests a hold through Library.
+' 2. Library asks Catalogue for the item and checks that it is loanable.
+' 3. Library finds the active Loan for the item; Loan checks its return date.
+' 4. Library records a Hold linking the requesting Member and LoanableItem.
+'
+' A Loan tracks whether it has ended. Library answers whether an item is on
+' loan by looking for an active Loan, keeping one source of truth.
+' Alternatively, LoanableItem could track its active loan for a direct lookup,
+' but borrowing and returning would need to keep that reference in sync.
 @enduml
